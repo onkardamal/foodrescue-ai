@@ -9,11 +9,6 @@ import { FoodItem, Recipe, ScanResult, NGO } from '../types';
 
 const GEMINI_ENDPOINT = '/api/gemini';
 
-/** Server message for a missing key. Components look for "GEMINI_API_KEY" in error messages. */
-function isKeyMissingError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes('GEMINI_API_KEY');
-}
-
 async function postGemini<T>(payload: Record<string, unknown>): Promise<T> {
   let res: Response;
   try {
@@ -56,15 +51,19 @@ export const analyzeFoodImage = async (base64Image: string): Promise<ScanResult>
   }
 };
 
-/** Must match MAX_INVENTORY_ITEMS in server/gemini.ts (the server rejects larger lists with 413). */
-const MAX_RECIPE_ITEMS = 100;
+import {
+  MAX_INVENTORY_ITEMS,
+  MAX_ITEM_CONDITION_CHARS,
+  MAX_ITEM_EXPIRY_CHARS,
+  MAX_ITEM_NAME_CHARS,
+} from '../utils/geminiLimits';
 
 /**
  * Generates recipes based on available inventory.
  * Only active (not consumed, donated or wasted) items are sent, soonest expiry first,
- * capped at the server's item limit so large stored inventories still work.
- * Returns [] on failure, except when the server has no API key configured,
- * in which case it throws so the Recipes screen can show its setup hint.
+ * capped at the server's item limit, with each field truncated to the server's
+ * length limits, so large or long-named inventories never make the request fail.
+ * Errors (including a missing server key) are thrown so the Recipes screen can show them.
  */
 export const generateSmartRecipes = async (inventory: FoodItem[]): Promise<Recipe[]> => {
   try {
@@ -73,22 +72,23 @@ export const generateSmartRecipes = async (inventory: FoodItem[]): Promise<Recip
       return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
     };
     const active = inventory
-      .filter((item) => (item.status ?? 'active') === 'active')
+      .filter((item) => item.status === 'active')
       .sort((a, b) => expiryTime(a) - expiryTime(b))
-      .slice(0, MAX_RECIPE_ITEMS);
+      .slice(0, MAX_INVENTORY_ITEMS);
     if (active.length === 0) return [];
-    // Send only the fields the server prompt uses.
+    const clip = (value: string | undefined, max: number) =>
+      typeof value === 'string' ? value.trim().slice(0, max) : undefined;
+    // Send only the fields the server prompt uses, within the server's limits.
     const items = active.map((item) => ({
-      name: item.name,
-      condition: item.condition,
-      expiryDate: item.expiryDate,
+      name: clip(item.name, MAX_ITEM_NAME_CHARS),
+      condition: clip(item.condition, MAX_ITEM_CONDITION_CHARS),
+      expiryDate: clip(item.expiryDate, MAX_ITEM_EXPIRY_CHARS),
     }));
     const data = await postGemini<{ recipes?: Recipe[] }>({ action: 'recipes', inventory: items });
     return Array.isArray(data?.recipes) ? data.recipes : [];
   } catch (error) {
     console.error('Gemini Recipe Error:', error instanceof Error ? error.message : error);
-    if (isKeyMissingError(error)) throw error;
-    return [];
+    throw error;
   }
 };
 

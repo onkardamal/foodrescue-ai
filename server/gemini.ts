@@ -15,6 +15,14 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { FoodCategory } from '../types.js';
 import type { NGO, Recipe, ScanResult } from '../types.js';
+import {
+  MAX_INVENTORY_ITEMS,
+  MAX_ITEM_CONDITION_CHARS,
+  MAX_ITEM_EXPIRY_CHARS,
+  MAX_ITEM_NAME_CHARS,
+} from '../utils/geminiLimits.js';
+
+export { MAX_INVENTORY_ITEMS, MAX_ITEM_NAME_CHARS, MAX_ITEM_CONDITION_CHARS, MAX_ITEM_EXPIRY_CHARS };
 
 // ---------- Limits ----------
 
@@ -22,10 +30,6 @@ import type { NGO, Recipe, ScanResult } from '../types.js';
 export const MAX_BODY_BYTES = 4 * 1024 * 1024; // 4 MiB
 /** Max base64 image length (~3 MB decoded). The app sends an 800px JPEG, usually well under 200 KB. */
 export const MAX_IMAGE_BASE64_CHARS = 4_000_000;
-export const MAX_INVENTORY_ITEMS = 100;
-export const MAX_ITEM_NAME_CHARS = 100;
-export const MAX_ITEM_CONDITION_CHARS = 50;
-export const MAX_ITEM_EXPIRY_CHARS = 32;
 /** Timeout for a single Gemini call. */
 const GEMINI_TIMEOUT_MS = 60_000;
 
