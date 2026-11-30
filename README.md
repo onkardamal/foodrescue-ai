@@ -20,7 +20,7 @@ Households throw away food that expires unnoticed, while local NGOs could use su
 - **Inventory**: add/edit/delete items, filter/search, see expiry status, swipe actions. Optional Gemini food scan from a photo (name, category, condition, estimated expiry).
 - **Donations**: only eligible food can be selected and the donor must confirm it is safe (see [Secure food donation](#secure-food-donation)); the NGO then gets the full handover details (see [NGO handover details](#ngo-handover-details)).
 - **NGO Map**: browse the built-in sample NGOs on a Leaflet map; optionally search nearby NGOs with Gemini (Google Maps grounding). Verify any result before use.
-- **Recipes**: optionally generate recipes from your inventory using Gemini. Only active items (not consumed, donated or wasted) are sent, soonest expiry first, up to 100 items.
+- **Recipes**: optionally generate recipes from your inventory using Gemini. Only active items (not consumed, donated or wasted) are sent, soonest expiry first, up to 100 items, with each field trimmed to the server's length limits. If the request fails, the screen shows the error.
 - **Dashboard, analytics, badges and leaderboard** screens (`components/Dashboard.tsx`, `Analytics.tsx`, `Badges.tsx`, `Leaderboard.tsx`).
 - **Languages**: English, Hindi and Marathi (see [Internationalization](#internationalization-i18n)).
 - **Dark mode**: persistent theme toggle.
@@ -188,7 +188,7 @@ Run the unit tests (Gemini and `fetch` are mocked; no network or key needed):
 npm test
 ```
 
-- `npm test` runs Vitest on `server/**/*.test.ts` and `services/**/*.test.ts` (`vitest.config.ts`). Today that is `server/gemini.test.ts`, which covers the `/api/gemini` handler in `server/gemini.ts`, and `services/geminiService.test.ts`, which covers the browser client's recipe request (active items only, soonest expiry first, 100-item cap, error handling).
+- `npm test` runs Vitest on `server/**/*.test.ts` and `services/**/*.test.ts` (`vitest.config.ts`). Today that is `server/gemini.test.ts`, which covers the `/api/gemini` handler in `server/gemini.ts`, and `services/geminiService.test.ts`, which covers the browser client's recipe request (active items only, soonest expiry first, 100-item cap, field-length limits, error handling).
 - It does not cover the React UI, Firebase, EmailJS, or real Gemini calls.
 - `tests/e2e.spec.ts` is a Playwright spec, run separately from `npm test`. It has no npm script and is not run in CI. Install the browsers first with `npx playwright install`, then run `npx playwright test`; `playwright.config.ts` starts the app with `npm run dev` on `http://localhost:3000`. The recipe test mocks `POST /api/gemini`, so it needs no Gemini key.
 
