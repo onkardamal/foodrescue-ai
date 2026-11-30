@@ -4,6 +4,40 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/** Host header without the port, e.g. "localhost:3000" -> "localhost", "[::1]:3000" -> "[::1]". */
+function hostnameOf(hostHeader: string | undefined): string {
+  if (!hostHeader) return '';
+  const h = hostHeader.trim().toLowerCase();
+  if (h.startsWith('[')) return h.slice(0, h.indexOf(']') + 1);
+  return h.split(':')[0];
+}
+
+function isLoopbackAddress(addr: string | undefined): boolean {
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+/**
+ * The dev server binds to 0.0.0.0, and middleware added in configureServer runs before
+ * Vite's own Host check. Without this guard, anyone on the LAN (or a DNS-rebinding page)
+ * could spend the developer's Gemini quota. Only same-machine requests with a loopback
+ * Host (and, if present, a loopback Origin) are served.
+ */
+function isLocalDevRequest(req: IncomingMessage): boolean {
+  if (!isLoopbackAddress(req.socket.remoteAddress)) return false;
+  if (!LOOPBACK_HOSTNAMES.has(hostnameOf(req.headers.host))) return false;
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      if (!LOOPBACK_HOSTNAMES.has(new URL(origin).hostname.toLowerCase())) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Dev-only: serves POST /api/gemini from the same server module that the Vercel
  * Function (api/gemini.ts) uses. GEMINI_API_KEY is read here, in the Node dev
@@ -15,6 +49,12 @@ function geminiApiDevPlugin(getApiKey: () => string | undefined): Plugin {
     apply: 'serve',
     configureServer(server: ViteDevServer) {
       server.middlewares.use('/api/gemini', async (req: IncomingMessage, res: ServerResponse) => {
+        if (!isLocalDevRequest(req)) {
+          res.statusCode = 403;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'The dev AI endpoint only accepts requests from this machine (localhost).' }));
+          return;
+        }
         try {
           const mod = await server.ssrLoadModule('/server/gemini.ts');
           const headers = new Headers();
