@@ -1,55 +1,36 @@
-<p align="center"><img src="./assets/readme-banner.svg" alt="SaveBite (FoodRescue AI): food inventory and donation demo app with optional Gemini features" width="100%"></p>
+<p align="center"><img src="./assets/readme-banner.svg" alt="FoodRescue AI (SaveBite): track food expiry and donate safe food to local NGOs" width="100%"></p>
 
-<p align="center">
-  <a href="https://savebite-alpha.vercel.app"><img src="https://img.shields.io/badge/Live_demo-savebite--alpha.vercel.app-22D3EE?labelColor=0B1220" alt="Live demo"></a>
-  <img src="https://img.shields.io/badge/React-19-8B5CF6?labelColor=0B1220" alt="React 19">
-  <img src="https://img.shields.io/badge/Vite-6-8B5CF6?labelColor=0B1220" alt="Vite 6">
-  <img src="https://img.shields.io/badge/TypeScript-5.8-8B5CF6?labelColor=0B1220" alt="TypeScript 5.8">
-</p>
+<p align="center"><a href="https://savebite-alpha.vercel.app"><img alt="Live demo: savebite-alpha.vercel.app" src="https://img.shields.io/badge/Live%20demo-savebite--alpha.vercel.app-111A2E?style=flat-square&labelColor=0B1220"></a></p>
 
-# SaveBite (FoodRescue AI)
+> **Status:** demo project, not a production donation service. The built-in NGO list is hard-coded sample data, and NGOs found through Gemini are AI search results that you must verify before contacting them.
 
-SaveBite is a lightweight food-inventory and donation demo app that helps you track items, reduce waste, find NGOs, and (optionally) use Gemini-powered features like food scanning and recipe generation. The repository is named `foodrescue-ai`; the app and npm package are called SaveBite (`save-bite`).
+[Overview](#overview) · [Problem](#problem) · [Features](#features) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Demo](#demo) · [Getting started](#getting-started) · [Testing](#testing) · [Known limitations](#known-limitations) · [Security](#security) · [Contributing](#contributing) · [License](#license) · [Contributors](#contributors)
 
-> **Status:** demo project, not a production donation service. The built-in NGO list is hard-coded sample data, and NGOs found through Gemini are AI search results that you must verify before contacting them. Live demo: <https://savebite-alpha.vercel.app>.
+## Overview
 
-## Contents
-
-- [Problem](#problem)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Tech stack](#tech-stack)
-- [Demo](#demo)
-- [Getting started](#getting-started)
-- [Testing](#testing)
-- [Known limitations](#known-limitations)
-- [Security](#security)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contributors](#contributors)
+FoodRescue AI (app name SaveBite) is a food-inventory and donation demo app. You track items and their expiry dates, find NGOs, and can optionally use Gemini for food scanning, recipe generation and NGO search. The repository is named `foodrescue-ai`; the npm package is `save-bite`.
 
 ## Problem
 
-Households throw away food that expires unnoticed, while local NGOs could use surplus food that is still safe. SaveBite is a demo of a simple flow for this: track what you have and when it expires, cook with items that are close to expiry, and hand safe, non-expired food over to an NGO with all the details the NGO needs.
+Households throw away food that expires unnoticed, while local NGOs could use surplus food that is still safe. FoodRescue AI is a demo of a simple flow for this: track what you have and when it expires, cook with items that are close to expiry, and hand safe, non-expired food over to an NGO with all the details the NGO needs.
 
 ## Features
 
 - **Auth**: Firebase email/password and Google sign-in when Firebase is configured, plus a built-in [demo account](#demo-login) that works without Firebase.
 - **Inventory**: add/edit/delete items, filter/search, see expiry status, swipe actions. Optional Gemini food scan from a photo (name, category, condition, estimated expiry).
-- **Donations**: only safe, non-expired food can be donated; donors must confirm food is safe before handover (see [Secure food donation](#secure-food-donation)). When the donor confirms, the app prepares full handover details for the NGO and either sends them by email or lets the donor send them (see [NGO handover details](#ngo-handover-details)). There is no "upcoming delivery" message without data.
+- **Donations**: only eligible food can be selected and the donor must confirm it is safe (see [Secure food donation](#secure-food-donation)); the NGO then gets the full handover details (see [NGO handover details](#ngo-handover-details)).
 - **NGO Map**: browse the built-in sample NGOs on a Leaflet map; optionally search nearby NGOs with Gemini (Google Maps grounding). Verify any result before use.
-- **Recipes**: optionally generate recipes from your inventory using Gemini.
+- **Recipes**: optionally generate recipes from your inventory using Gemini. Only active items (not consumed, donated or wasted) are sent, soonest expiry first, up to 100 items.
 - **Dashboard, analytics, badges and leaderboard** screens (`components/Dashboard.tsx`, `Analytics.tsx`, `Badges.tsx`, `Leaderboard.tsx`).
 - **Languages**: English, Hindi and Marathi (see [Internationalization](#internationalization-i18n)).
 - **Dark mode**: persistent theme toggle.
 
 ### Secure food donation
 
-To protect recipients, the app enforces safe food delivery:
+The donation flow filters out ineligible items and requires a donor pledge:
 
-- **Eligibility**: Only items that are not expired and do not have an unsafe condition (e.g. spoiled, moldy, damaged) appear in the donation flow. Logic lives in `utils/donationSafety.ts` (`isEligibleForDonation`).
-- **Donor pledge**: Before confirming handover, the donor must check a box confirming that the food is safe to consume, properly stored, and not damaged or contaminated.
-- **No bypass**: Expired or unsafe items are never shown as selectable for donation.
+- **Eligibility**: only items that are not expired and do not have an unsafe condition (e.g. spoiled, moldy, damaged) appear in the donation flow, so they cannot be selected. Logic lives in `utils/donationSafety.ts` (`isEligibleForDonation`).
+- **Donor pledge**: before confirming handover, the donor must check a box confirming that the food is safe to consume, properly stored, and not damaged or contaminated.
 
 ### NGO handover details
 
@@ -59,17 +40,11 @@ When a donor completes the donation flow and clicks **Confirm Handover Info**, t
 2. If the NGO has an email on file: if [EmailJS is configured](#send-ngo-handover-emails-optional), the app sends the email to the NGO automatically. Otherwise it opens the donor's email client (mailto) so the donor can send it manually.
 3. If the NGO has no email: the donor can use **Copy handover summary** and paste it into WhatsApp, SMS, or another channel.
 
-So NGOs never receive only a generic "upcoming delivery" message; they get the full data they need to plan and coordinate.
-
 ### Internationalization (i18n)
 
 - The app supports **English**, **Hindi**, and **Marathi** using `i18next` / `react-i18next`. When no language has been chosen yet, `i18n.ts` starts in Hindi; the choice is saved in `localStorage`.
 - Language can be switched via the **sidebar** (desktop) or via **Profile → Preferences → Language** (mobile/tablet; Profile is in the bottom navigation).
-- Translations live in `locales/en/common.json`, `locales/hi/common.json` and `locales/mr/common.json`.
-- To add a new language:
-  - Create `locales/<lang>/common.json` mirroring the keys in the existing files.
-  - Register the language in `i18n.ts` by adding it to the `resources` object.
-  - Add the new language option to the selectors in `App.tsx` (sidebar) and `components/Profile.tsx`.
+- Translations live in `locales/en/common.json`, `locales/hi/common.json` and `locales/mr/common.json`. To add a language, see [Contributing](#contributing).
 
 ## Architecture
 
@@ -146,6 +121,10 @@ For **Vercel**: add `GEMINI_API_KEY` (no `VITE_` prefix) in the project's Enviro
 
 ### Firebase Auth (optional but recommended)
 
+Without Firebase configuration the app still renders, but Firebase auth flows fail at runtime; only the [demo login](#demo-login) works.
+
+<details><summary>Firebase environment variables</summary>
+
 To enable Firebase email/password and Google sign-in, add these to the same `.env.local` (or `.env`) file:
 
 ```bash
@@ -155,11 +134,15 @@ VITE_FIREBASE_PROJECT_ID=your_project_id
 VITE_FIREBASE_APP_ID=your_firebase_app_id
 ```
 
-If these are not set, the app still renders but Firebase auth flows fail at runtime. For a quick demo, use the [demo login](#demo-login).
+</details>
 
 ### Send NGO handover emails (optional)
 
-To have the app **actually send** the handover email to the NGO (instead of only opening your mail client), use [EmailJS](https://www.emailjs.com/):
+Without EmailJS, the app opens the donor's email client (mailto) so they can send the handover message manually.
+
+<details><summary>EmailJS setup</summary>
+
+To have the app send the handover email to the NGO itself, use [EmailJS](https://www.emailjs.com/):
 
 1. Sign up at emailjs.com, add an email service (e.g. Gmail), and create a template.
 2. In the template, set **To** to `{{to_email}}`, **Subject** to `{{subject}}`, and the body to `{{message}}` (or use the plain content you want; the app sends `to_email`, `subject`, `message`, plus `ngo_name`, `donor_name`, `donor_phone`, `handover_date`, `handover_time`, `handover_mode`).
@@ -171,7 +154,7 @@ VITE_EMAILJS_TEMPLATE_ID=your_template_id
 VITE_EMAILJS_PUBLIC_KEY=your_public_key
 ```
 
-If these are not set, the app falls back to opening the donor's email client (mailto) so they can send the message manually.
+</details>
 
 ### Start the dev server
 
@@ -179,9 +162,7 @@ If these are not set, the app falls back to opening the donor's email client (ma
 npm run dev
 ```
 
-Vite is configured to run on:
-
-- `http://localhost:3000/`
+Vite is configured to run on `http://localhost:3000/`.
 
 ### Demo login
 
@@ -190,7 +171,7 @@ The login screen has a **demo shortcut** button that fills in a demo account. Th
 - **Email**: `demo@ecotable.dev`
 - **Password**: `password123`
 
-The demo account is not a Firebase account. `services/firebaseAuth.ts` (line 92) recognises these exact credentials in the browser and signs in a fixed local demo user, and `App.tsx` loads mock inventory for it (line 239). Its inventory and stats are kept in this browser's `localStorage`. Anyone can use the same credentials, so do not enter real personal data under the demo account.
+The demo account is not a Firebase account. `services/firebaseAuth.ts` recognises these exact credentials in the browser and signs in a fixed local demo user, and `App.tsx` loads mock inventory for it. Its inventory and stats are kept in this browser's `localStorage`. Anyone can use the same credentials, so do not enter real personal data under the demo account.
 
 ### Build for production
 
@@ -201,15 +182,15 @@ npm run preview
 
 ## Testing
 
-Run the server-side unit tests (Gemini is mocked; no network or key needed):
+Run the unit tests (Gemini and `fetch` are mocked; no network or key needed):
 
 ```bash
 npm test
 ```
 
-- `npm test` runs Vitest on `server/**/*.test.ts` only (`vitest.config.ts`). Today that is `server/gemini.test.ts`, which covers the `/api/gemini` handler in `server/gemini.ts`.
+- `npm test` runs Vitest on `server/**/*.test.ts` and `services/**/*.test.ts` (`vitest.config.ts`). Today that is `server/gemini.test.ts`, which covers the `/api/gemini` handler in `server/gemini.ts`, and `services/geminiService.test.ts`, which covers the browser client's recipe request (active items only, soonest expiry first, 100-item cap, error handling).
 - It does not cover the React UI, Firebase, EmailJS, or real Gemini calls.
-- `tests/e2e.spec.ts` is a Playwright spec, run separately from `npm test`. There is no npm script for it, and `playwright.config.ts` starts the app with `npm start`, which `package.json` does not define.
+- `tests/e2e.spec.ts` is a Playwright spec, run separately from `npm test`. It has no npm script and is not run in CI. Install the browsers first with `npx playwright install`, then run `npx playwright test`; `playwright.config.ts` starts the app with `npm run dev` on `http://localhost:3000`. The recipe test mocks `POST /api/gemini`, so it needs no Gemini key.
 
 ## Known limitations
 
@@ -217,10 +198,9 @@ npm test
 - There is no backend database. Inventory, stats and settings live in the browser's `localStorage`, so they do not sync across devices or browsers.
 - Without Firebase configuration, only the demo login works.
 - `npm run preview` has no `/api` routes, so AI features do not work there.
-- If `GEMINI_API_KEY` is not set, AI actions show a friendly message instead of crashing the app.
 - Styling uses the Tailwind CDN script plus a small `index.css` for accessibility focus styling, not a compiled Tailwind build.
 - `npm run build` warns that the main JavaScript chunk is larger than 500 kB; there is no code splitting yet.
-- The Playwright setup is incomplete (see [Testing](#testing)).
+- Unit tests cover only the Gemini server handler and client wrapper. The Playwright e2e spec has no npm script and is not run in CI (see [Testing](#testing)).
 
 ## Security
 
@@ -232,13 +212,19 @@ npm test
 
 ### Known security issues
 
-- **Gemini calls now go through a server-side endpoint, but that endpoint is unauthenticated.** Earlier versions of `vite.config.ts` copied `GEMINI_API_KEY` (or `VITE_GEMINI_API_KEY`) into the client bundle, so anyone could read the key from a deployed build. Now the browser calls `POST /api/gemini` (`api/gemini.ts`, a Vercel Function), and `server/gemini.ts` calls Gemini with `GEMINI_API_KEY` read from the server environment. The key is no longer sent to browsers. The endpoint only runs three fixed actions (food scan, recipes, NGO search) with fixed prompts and models, and it checks input types and sizes. It has no login or rate limiting, so anyone who finds the URL can still use up the project's Gemini quota. NGO search uses Gemini's Google Maps grounding, which is billed per request. Set quota and budget limits on the key in Google Cloud, consider a Vercel Firewall rate-limit rule for `/api/gemini`, and consider requiring a Firebase ID token. **If a key was ever used in a deployed client build, treat it as exposed and rotate it** (create a new key, set it in Vercel, then delete the old one).
-- **Unused legacy auth code stores plaintext passwords.** `components/App.tsx` and `services/auth.ts` contain an older local sign-up flow that saves email and password in plain text in `localStorage` (`services/auth.ts` lines 87 and 126). The running app does not use it: `index.tsx` mounts the root `App.tsx`, which uses Firebase Authentication (`services/firebaseAuth.ts`). Do not wire the legacy module back in; it should be removed.
+- **Gemini calls now go through a server-side endpoint, but that endpoint is unauthenticated.** Earlier versions of `vite.config.ts` copied `GEMINI_API_KEY` (or `VITE_GEMINI_API_KEY`) into the client bundle, so anyone could read the key from a deployed build. Now the browser calls `POST /api/gemini` (`api/gemini.ts`, a Vercel Function), and `server/gemini.ts` calls Gemini with `GEMINI_API_KEY` read from the server environment. The key is no longer sent to browsers. The endpoint only runs three fixed actions (food scan, recipes, NGO search) with fixed prompts and models, and it checks input types and sizes. It has no login or rate limiting, so anyone who finds the URL can still use up the project's Gemini quota. NGO search uses Gemini's Google Maps grounding, which is billed per request. Set quota and budget limits on the key in Google Cloud, consider a Vercel Firewall rate-limit rule for `/api/gemini`, and consider requiring a Firebase ID token. In local development the dev `/api/gemini` endpoint only answers `localhost` requests from the same machine. **If a key was ever used in a deployed client build, treat it as exposed and rotate it** (create a new key, set it in Vercel, then delete the old one).
+- **Unused legacy auth code stores and compares plaintext passwords.** `components/App.tsx` and `services/auth.ts` contain an older local sign-up flow: `signup` saves the email and plaintext password to `localStorage`, and `login` compares the entered password with the stored plaintext. The running app does not use it: `index.tsx` mounts the root `App.tsx`, which uses Firebase Authentication (`services/firebaseAuth.ts`). Do not wire the legacy module back in; it should be removed.
 - **The demo credentials are public on purpose** (see [Demo login](#demo-login)). Anyone can sign in as the demo user in their own browser, so do not store real personal data under it.
 
 ## Contributing
 
 This is a portfolio demo project. Issues and pull requests are welcome; please keep `npm run build` and `npm test` passing and never commit API keys or `.env` files.
+
+To add a new language:
+
+1. Create `locales/<lang>/common.json` mirroring the keys in the existing files.
+2. Register the language in `i18n.ts` by adding it to the `resources` object.
+3. Add the new language option to the selectors in `App.tsx` (sidebar) and `components/Profile.tsx`.
 
 ## License
 
