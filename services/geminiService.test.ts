@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateSmartRecipes } from './geminiService';
-import { KEY_MISSING_MESSAGE, MAX_INVENTORY_ITEMS } from '../server/gemini';
+import {
+  KEY_MISSING_MESSAGE,
+  MAX_INVENTORY_ITEMS,
+  MAX_ITEM_CONDITION_CHARS,
+  MAX_ITEM_EXPIRY_CHARS,
+  MAX_ITEM_NAME_CHARS,
+  validateRecipesInput,
+} from '../server/gemini';
 import { FoodCategory, type FoodItem } from '../types';
 
 function item(i: number, overrides: Partial<FoodItem> = {}): FoodItem {
@@ -80,9 +87,34 @@ describe('generateSmartRecipes (client)', () => {
     await expect(generateSmartRecipes([item(0)])).rejects.toThrow('GEMINI_API_KEY');
   });
 
-  it('returns [] for other server errors', async () => {
+  it('throws other server errors so the screen can show them', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     stubFetch({ error: 'The AI service is unavailable.' }, 502);
-    await expect(generateSmartRecipes([item(0)])).resolves.toEqual([]);
+    await expect(generateSmartRecipes([item(0)])).rejects.toThrow('The AI service is unavailable.');
+  });
+
+  it('truncates long fields to the server limits instead of failing', async () => {
+    const { calls } = stubFetch();
+    await generateSmartRecipes([
+      item(0, { name: `  ${'n'.repeat(250)}  `, condition: 'c'.repeat(120), expiryDate: 'e'.repeat(80) }),
+    ]);
+    const sent = calls[0].body.inventory[0] as unknown as { name: string; condition: string; expiryDate: string };
+    expect(sent.name).toHaveLength(MAX_ITEM_NAME_CHARS);
+    expect(sent.condition).toHaveLength(MAX_ITEM_CONDITION_CHARS);
+    expect(sent.expiryDate).toHaveLength(MAX_ITEM_EXPIRY_CHARS);
+  });
+
+  it('accepts truncated payloads on the server validator', () => {
+    const items = [{ name: 'n'.repeat(MAX_ITEM_NAME_CHARS), condition: 'c'.repeat(MAX_ITEM_CONDITION_CHARS), expiryDate: 'e'.repeat(MAX_ITEM_EXPIRY_CHARS) }];
+    expect(() => validateRecipesInput({ inventory: items })).not.toThrow();
+  });
+
+  it('skips items without an explicit active status, like the rest of the UI', async () => {
+    const { calls } = stubFetch();
+    await generateSmartRecipes([
+      item(0, { name: 'Active' }),
+      item(1, { name: 'NoStatus', status: undefined as unknown as FoodItem['status'] }),
+    ]);
+    expect(calls[0].body.inventory.map((i) => i.name)).toEqual(['Active']);
   });
 });

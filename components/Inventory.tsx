@@ -1,6 +1,7 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { FoodItem, FoodCategory } from '../types';
 import { analyzeFoodImage } from '../services/geminiService';
+import { MAX_ITEM_NAME_CHARS } from '../utils/geminiLimits';
 import { Menu, Leaf, Plus, Search, Filter, ChevronLeft, ChevronRight, AlertTriangle, Loader2, Trash2, Pencil, Camera, X, CheckSquare, Sparkles, Check, Heart, Scale, Calendar, Milk, Beef, Croissant, Wheat, Package, IceCream, Coffee, Cookie, Info, AlertOctagon, History } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
@@ -689,7 +690,7 @@ const Inventory: React.FC<InventoryProps> = ({ items, onAddItem, onUpdateStatus,
                               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider ml-1">Item Name</label>
                               <input 
                                 ref={manualNameRef}
-                                type="text" required placeholder="e.g., Organic Bananas"
+                                type="text" required maxLength={MAX_ITEM_NAME_CHARS} placeholder="e.g., Organic Bananas"
                                 value={manualForm.name} onChange={e => setManualForm({...manualForm, name: e.target.value})}
                                 className="w-full h-[52px] px-4 rounded-xl bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-[#00796B] outline-none transition-all dark:text-white"
                               />
