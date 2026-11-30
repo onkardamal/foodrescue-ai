@@ -56,16 +56,29 @@ export const analyzeFoodImage = async (base64Image: string): Promise<ScanResult>
   }
 };
 
+/** Must match MAX_INVENTORY_ITEMS in server/gemini.ts (the server rejects larger lists with 413). */
+const MAX_RECIPE_ITEMS = 100;
+
 /**
  * Generates recipes based on available inventory.
+ * Only active (not consumed, donated or wasted) items are sent, soonest expiry first,
+ * capped at the server's item limit so large stored inventories still work.
  * Returns [] on failure, except when the server has no API key configured,
  * in which case it throws so the Recipes screen can show its setup hint.
  */
 export const generateSmartRecipes = async (inventory: FoodItem[]): Promise<Recipe[]> => {
   try {
-    if (inventory.length === 0) return [];
+    const expiryTime = (item: FoodItem) => {
+      const t = Date.parse(item.expiryDate);
+      return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
+    };
+    const active = inventory
+      .filter((item) => (item.status ?? 'active') === 'active')
+      .sort((a, b) => expiryTime(a) - expiryTime(b))
+      .slice(0, MAX_RECIPE_ITEMS);
+    if (active.length === 0) return [];
     // Send only the fields the server prompt uses.
-    const items = inventory.map((item) => ({
+    const items = active.map((item) => ({
       name: item.name,
       condition: item.condition,
       expiryDate: item.expiryDate,
