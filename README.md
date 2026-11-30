@@ -7,9 +7,7 @@ SaveBite is a lightweight food-inventory and donation demo app that helps you tr
 
 ## Known security issues
 
-These are open issues in the code. This README documents them; it does not fix them.
-
-- **The Gemini API key is shipped to the browser.** `vite.config.ts` (lines 7-17) copies `GEMINI_API_KEY` (or `VITE_GEMINI_API_KEY`) into the client bundle at build time, and `services/geminiService.ts` calls Gemini directly from the browser with it. Anyone who loads a deployed build that was built with a key can read the key from the JavaScript. Restricting the key by HTTP referrer and setting quotas in Google Cloud reduces abuse, but it is not a security boundary, because referrer headers can be set freely outside a browser. If a deployed build ever included a key, rotate it. The planned fix is a separate change: move the Gemini calls behind a server-side endpoint (for example a Vercel serverless function) so the key never reaches the client.
+- **Gemini calls now go through a server-side endpoint, but that endpoint is unauthenticated.** Earlier versions of `vite.config.ts` copied `GEMINI_API_KEY` (or `VITE_GEMINI_API_KEY`) into the client bundle, so anyone could read the key from a deployed build. Now the browser calls `POST /api/gemini` (`api/gemini.ts`, a Vercel Function), and `server/gemini.ts` calls Gemini with `GEMINI_API_KEY` read from the server environment. The key is no longer sent to browsers. The endpoint only runs three fixed actions (food scan, recipes, NGO search) with fixed prompts and models, and it checks input types and sizes. It has no login or rate limiting, so anyone who finds the URL can still use up the project's Gemini quota. NGO search uses Gemini's Google Maps grounding, which is billed per request. Set quota and budget limits on the key in Google Cloud, consider a Vercel Firewall rate-limit rule for `/api/gemini`, and consider requiring a Firebase ID token. **If a key was ever used in a deployed client build, treat it as exposed and rotate it** (create a new key, set it in Vercel, then delete the old one).
 - **Unused legacy auth code stores plaintext passwords.** `components/App.tsx` and `services/auth.ts` contain an older local sign-up flow that saves email and password in plain text in `localStorage` (`services/auth.ts` lines 87 and 126). The running app does not use it: `index.tsx` mounts the root `App.tsx`, which uses Firebase Authentication (`services/firebaseAuth.ts`). Do not wire the legacy module back in; it should be removed.
 
 ## Features
@@ -37,14 +35,17 @@ npm install
 
 AI features are **optional**. The app runs without them.
 
-Create a `.env.local` (or `.env`) in the project root:
+Create a `.env.local` (or `.env`) in the project root. Both files are git-ignored; never commit a key.
 
 ```bash
 # Required for NGO search (Donate + NGO Map) and AI features (scan, recipes). Get key: https://aistudio.google.com/apikey
+# Server-only. Do NOT use a VITE_ prefix: Vite ships every VITE_* variable to the browser.
 GEMINI_API_KEY=YOUR_KEY_HERE
 ```
 
-For **Vercel** (or any host): add `GEMINI_API_KEY` in the project's Environment Variables and redeploy. Without it, only the built-in sample NGOs are shown. Read [Known security issues](#known-security-issues) first: the key is embedded in the deployed JavaScript.
+`npm run dev` serves the `/api/gemini` endpoint from the Vite dev server and reads `GEMINI_API_KEY` there, so the key stays in the Node process. The dev server listens on all interfaces (`0.0.0.0`) so the app can be opened from other devices, but the dev `/api/gemini` endpoint only answers requests from the same machine with a `localhost` host name, so other devices on the network cannot spend your quota. AI features therefore work in local development only at `http://localhost:3000`. `npm run preview` serves only the static build and has no `/api` routes.
+
+For **Vercel**: add `GEMINI_API_KEY` (no `VITE_` prefix) in the project's Environment Variables for Preview and Production, remove any old `VITE_GEMINI_API_KEY`, and redeploy. The key is read at request time by the `api/gemini.ts` function. Without it, the AI endpoint returns HTTP 503 and the app shows only the built-in sample NGOs. See [Known security issues](#known-security-issues) for the remaining quota-abuse risk.
 
 ## Firebase Auth (optional but recommended)
 
@@ -97,6 +98,12 @@ The demo account is not a Firebase account. `services/firebaseAuth.ts` (line 92)
 ```bash
 npm run build
 npm run preview
+```
+
+Run the server-side unit tests (Gemini is mocked; no network or key needed):
+
+```bash
+npm test
 ```
 
 ## Notes
